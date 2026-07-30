@@ -4,80 +4,92 @@ from datetime import date
 class Database:
 
     def __init__(self, db_name="tasks.db"):
-        self.connection = sqlite3.connect(db_name)
-        self.cursor = self.connection.cursor()
-        self.create_table()
+        self.db_name = db_name
+        self.create_tables()
 
-    def create_table(self):
+    def get_connection(self):
+        conn = sqlite3.connect(self.db_name)
+        # Configure to return rows as dictionaries
+        conn.row_factory = sqlite3.Row
+        return conn
 
-        self.cursor.execute('''
-            CREATE TABLE IF NOT EXISTS tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL,
-                description TEXT,
-                project TEXT,
-                priority TEXT DEFAULT 'Medium',
-                status TEXT DEFAULT 'To DO',
-                due_date TEXT,
-                created_date TEXT        
-            )
-        ''')
-        self.connection.commit()
-        print("Database table ready.")
+    def create_tables(self):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS tasks (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL,
+                    description TEXT,
+                    project TEXT,
+                    priority TEXT DEFAULT 'Medium',
+                    status TEXT DEFAULT 'To Do',
+                    due_date TEXT,
+                    created_date TEXT        
+                )
+            ''')
+            conn.commit()
 
     def add_task(self, title, description="", project="", priority="Medium",
                  status="To Do", due_date=""):
         
         day_created = date.today().isoformat()
 
-        self.cursor.execute('''
-            INSERT INTO tasks (title, description, project, priority, status, due_date, created_date)
-            VALUES (?,?,?,?,?,?,?)
-        ''', (title, description, project, priority, status, due_date, day_created))
-
-        self.connection.commit()
-        return self.cursor.lastrowid
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                INSERT INTO tasks (title, description, project, priority, status, due_date, created_date)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ''', (title, description, project, priority, status, due_date, day_created))
+            conn.commit()
+            return cursor.lastrowid
     
     def view_all_tasks(self):
-
-        self.cursor.execute('SELECT * FROM tasks ORDER BY id')
-        return self.cursor.fetchall()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('SELECT * FROM tasks ORDER BY id')
+            return [dict(row) for row in cursor.fetchall()]
     
     def get_task_by_id(self, task_id):
-
-        self.cursor.execute('SELECT * FROM tasks WHERE id = ?', (task_id,))
-        return self.cursor.fetchone()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('SELECT * FROM tasks WHERE id = ?', (task_id,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
     
     def search_by_title(self, search_term):
-
-        self.cursor.execute('''
-            SELECT * FROM tasks
-            WHERE title LIKE ?
-            ORDER BY id
-        ''', (f"%{search_term}%",))
-        return self.cursor.fetchall()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT * FROM tasks
+                WHERE title LIKE ?
+                ORDER BY id
+            ''', (f"%{search_term}%",))
+            return [dict(row) for row in cursor.fetchall()]
     
     def search_by_status(self, status):
-        
-        self.cursor.execute('''
-            SELECT * FROM tasks
-            WHERE status = ?
-            ORDER BY id
-        ''', (status,))
-        return self.cursor.fetchall()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT * FROM tasks
+                WHERE status = ?
+                ORDER BY id
+            ''', (status,))
+            return [dict(row) for row in cursor.fetchall()]
     
     def search_by_project(self, project):
-        
-        self.cursor.execute('''
-            SELECT * FROM tasks
-            WHERE project = ?
-            ORDER BY id
-        ''', (project,))
-        return self.cursor.fetchall()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT * FROM tasks
+                WHERE project = ?
+                ORDER BY id
+            ''', (project,))
+            return [dict(row) for row in cursor.fetchall()]
     
     def update_task(self, task_id, **kwargs):
-
-        allowed_fields = ['title', 'description', 'project', 'priority', 'status', 'due_date']
+        from models import Task
+        allowed_fields = Task.get_allowed_update_fields()
 
         updates = []
         values = []
@@ -89,39 +101,39 @@ class Database:
 
         if not updates:
             return False
-        
-        values.append(task_id)
 
+        values.append(task_id)
         query = f"UPDATE tasks SET {', '.join(updates)} WHERE id = ?"
-        self.cursor.execute(query, values)
-        self.connection.commit()
-        return True
+
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(query, values)
+            conn.commit()
+            return cursor.rowcount > 0
     
     def delete_task(self, task_id):
-
-        self.cursor.execute('DELETE FROM tasks WHERE id = ?', (task_id,))
-        self.connection.commit()
-        return self.cursor.rowcount > 0
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('DELETE FROM tasks WHERE id = ?', (task_id,))
+            conn.commit()
+            return cursor.rowcount > 0
     
     def get_statistics(self):
-         
-        self.cursor.execute('''
-            SELECT status, COUNT(*) as count
-            FROM tasks
-            GROUP BY status
-            ORDER BY count
-        ''')
-        return self.cursor.fetchall()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT status, COUNT(*) as count
+                FROM tasks
+                GROUP BY status
+            ''')
+            return [dict(row) for row in cursor.fetchall()]
     
     def get_overdue(self):
-
         today = date.today().isoformat()
-
-        self.cursor.execute('''
-            SELECT * FROM tasks
-            WHERE due_date < ? AND status != 'Done'
-        ''', (today,))
-        return self.cursor.fetchall()
-    
-    def close(self):
-        self.connection.close()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT * FROM tasks
+                WHERE due_date < ? AND status != 'Done'
+            ''', (today,))
+            return [dict(row) for row in cursor.fetchall()]

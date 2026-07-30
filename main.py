@@ -1,17 +1,15 @@
-import os, sys
+import os
+import sys
 from database import Database
-from task import Task
-
+from models import Task 
 
 def clear_screen():
     os.system('cls')
-
 
 def display_title(title):
     print("\n" + "-"*70)
     print(f" Version Automation - {title}")
     print("-"*70 + "\n")
-
 
 def show_menu():
     clear_screen()
@@ -25,7 +23,6 @@ def show_menu():
     print("0. Exit")
     print("-"*70)
 
-
 def add_task_menu(db):
     clear_screen()
     display_title("Add New Task")
@@ -35,7 +32,7 @@ def add_task_menu(db):
     title = input("Title (required): ").strip()
     if not title:
         print("[Error] Title is required")
-        input("\npress enter to continue...")
+        input("\nPress Enter to continue...")
         return
     
     description = input("Description: ").strip()
@@ -56,21 +53,20 @@ def add_task_menu(db):
         print(f" {i}. {status_option}")
 
     status_choice = input("\nSelect status (1-3, Default is 1): ").strip()
-    if status_choice.isdigit() and 1 <= int(priority_choice) <= 3:
+    if status_choice.isdigit() and 1 <= int(status_choice) <= 3:
         status = Task.STATUS_OPTIONS[int(status_choice) - 1]
     else:
         status = "To Do"
 
-    due_date = input("Due Date (YYYY-MM-DD):").strip()
+    due_date = input("Due Date (YYYY-MM-DD): ").strip()
 
     try:
         task_id = db.add_task(title, description, project, priority, status, due_date)
-        print(f"\nTask added successfully.")
+        print(f"\nTask added successfully (ID: {task_id})")
     except Exception as e:
         print(f"\nError adding task: {e}")
 
-    input("\npress Enter to continue...")
-
+    input("\nPress Enter to continue...")
 
 def view_tasks(db):
     clear_screen()
@@ -79,27 +75,26 @@ def view_tasks(db):
     try:
         results = db.view_all_tasks()
         if not results:
-            print("No tasks found, Nothing to display.")
-            input("\npress enter to continue...")
+            print("No tasks found.")
+            input("\nPress Enter to continue...")
             return
         
         print(f"{'ID':3} | {'Title':23} | {'Project':15} | {'Priority':15} | {'Status':10} | {'Due Date':15}")
         print("-"*96)
-        for task in results:
-            current = Task.from_tuple(task)
-            current.display_compact()
-
+        for task_data in results:
+            task = Task.from_dict(task_data)
+            task.display_compact()
+        print(f"\nTotal tasks: {len(results)}")
         print("-"*96)
 
     except Exception as e:
         print(f"\nError displaying tasks: {e}")
     
-    input("press enter to continue...")
-
+    input("\nPress Enter to continue...")
 
 def search_tasks_menu(db):
     clear_screen()
-    display_title("Seach Task")
+    display_title("Search Task")
 
     print("Search by:\n")
     print("1. Title")
@@ -110,56 +105,44 @@ def search_tasks_menu(db):
         choice = int(input("\nSelect to search: ").strip())
 
         if choice == 1:
-
-            title = input("\nEnter title of task to search: ").strip()
+            title = input("\nEnter title to search: ").strip()
             if not title:
                 print("No title entered, operation cancelled.")
-                input("\npress enter to continue...")
+                input("\nPress Enter to continue...")
                 return
             
             results = db.search_by_title(title)
-
             clear_screen()
-            display_title(f"Records for {title}")
+            display_title(f"Records for '{title}'")
 
             if not results:
                 print(f"\nNo records matching '{title}'")
-                input("\npress enter to continue...")
-                return
             else:
-                print(f"\n{len(results)} total task(s)")
-                for task in results:
-                    current = Task.from_tuple(task)
-                    current.display()
-
-            input("\npress enter to continue...")
-            return
+                print(f"\n{len(results)} total task(s) found")
+                print("-"*70)
+                for task_data in results:
+                    task = Task.from_dict(task_data)
+                    task.display()
 
         elif choice == 2:
-
             project = input("\nEnter project to search: ").strip()
             if not project:
                 print("No project entered, operation cancelled.")
-                input("\npress enter to continue...")
+                input("\nPress Enter to continue...")
                 return
             
             results = db.search_by_project(project)
-
             clear_screen()
-            display_title(f"Records for {project}")
+            display_title(f"Records for '{project}'")
 
             if not results:
                 print(f"\nNo records matching '{project}'")
-                input("\npress enter to continue...")
-                return
             else:
-                print(f"\n{len(results)} total task(s)")
-                for task in results:
-                    current = Task.from_tuple(task)
-                    current.display()
-
-            input("\npress enter to continue...")
-            return
+                print(f"\n{len(results)} total task(s) found")
+                print("-"*70)
+                for task_data in results:
+                    task = Task.from_dict(task_data)
+                    task.display()
         
         elif choice == 3:
             print("\nStatus Options\n")
@@ -169,28 +152,28 @@ def search_tasks_menu(db):
             status_choice = input("\nSelect status to search: ").strip()
             if status_choice.isdigit() and 1 <= int(status_choice) <= 3:
                 status = Task.STATUS_OPTIONS[int(status_choice) - 1]
-                results_status = db.search_by_status(status)
+                results = db.search_by_status(status)
 
                 clear_screen()
                 display_title(f"Tasks for '{status}'")
 
-                if not results_status:
-                    print(f"\nNo tasks matching '{status}'")
-                    input("\npress enter to continue...")
-                    return
-                
-                print(f"{len(results_status)} total task(s).")
-                for task in results_status:
-                    current = Task.from_tuple(task)
-                    current.display()
+                if not results:
+                    print(f"\nNo tasks with status '{status}'")
+                else:
+                    print(f"\n{len(results)} total task(s) found")
+                    print("-"*70)
+                    for task_data in results:
+                        task = Task.from_dict(task_data)
+                        task.display()
+            else:
+                print("\nInvalid status selection")
 
     except ValueError:
-        print("\nError, input must be an integer.")
+        print("\nError: Input must be a number")
     except Exception as e:
         print(f"\nError searching task: {e}")
     
-    input("\npress enter to continue...")
-
+    input("\nPress Enter to continue...")
 
 def update_task_menu(db):
     clear_screen()
@@ -198,21 +181,29 @@ def update_task_menu(db):
 
     results = db.view_all_tasks()
     if not results:
-        print("\nNothing to update, no tasks found!")
-        input("\npress enter to continue...")
+        print("\nNo tasks to update!")
+        input("\nPress Enter to continue...")
         return
     
     print(f"{'ID':3} | {'Title':23} | {'Project':15} | {'Priority':15} | {'Status':10} | {'Due Date':15}")
+    print("-"*96)
     for task_data in results:
-        current_data = Task.from_tuple(task_data)
-        current_data.display_compact()
-
-    updates = {}
+        task = Task.from_dict(task_data)
+        task.display_compact()
+    print("-"*96)
 
     try:
         task_id = int(input("\nEnter task ID to update: ").strip())
+        current_data = db.get_task_by_id(task_id)
+        if not current_data:
+            print("\nError: Task not found")
+            input("\nPress Enter to continue...")
+            return
         
-        current = Task.from_tuple(db.get_task_by_id(task_id))
+        current = Task.from_dict(current_data)
+        updates = {}
+
+        print("\nLeave field empty to keep current value:\n")
 
         title = input(f"Title [{current.title}]: ").strip()
         if title:
@@ -226,23 +217,19 @@ def update_task_menu(db):
         if project:
             updates['project'] = project
 
-        print("\nPriority Options:\n")
+        print("\nPriority Options:")
         for i, priority_option in enumerate(Task.PRIORITY_OPTIONS, 1):
             print(f" {i}. {priority_option}")
-
-        priority_choice = input(f"\nPriority [1-3, current: '{current.priority}']: ").strip()
+        priority_choice = input(f"\nPriority (1-3, current: '{current.priority}'): ").strip()
         if priority_choice.isdigit() and 1 <= int(priority_choice) <= 3:
-            priority = Task.PRIORITY_OPTIONS[int(priority_choice) - 1]
-            updates['priority'] = priority
+            updates['priority'] = Task.PRIORITY_OPTIONS[int(priority_choice) - 1]
     
-        print("\nStatus Options:\n")
+        print("\nStatus Options:")
         for i, status_option in enumerate(Task.STATUS_OPTIONS, 1):
             print(f" {i}. {status_option}")
-
-        status_choice = input(f"\nStatus [1-3, current: '{current.status}']: ").strip()
+        status_choice = input(f"\nStatus (1-3, current: '{current.status}'): ").strip()
         if status_choice.isdigit() and 1 <= int(status_choice) <= 3:
-            status = Task.STATUS_OPTIONS[int(status_choice) - 1]
-            updates['status'] = status
+            updates['status'] = Task.STATUS_OPTIONS[int(status_choice) - 1]
 
         due_date = input(f"Due Date [{current.due_date}]: ").strip()
         if due_date:
@@ -250,56 +237,53 @@ def update_task_menu(db):
 
         if not updates:
             print("\nNo changes made.")
-            input("\npress enter to continue...")
-            return
         else:
             db.update_task(task_id, **updates)
-            print(f"\nTask {current.title} successfully updates.")
-            input("\npress enter to continue...")
-            return
+            print(f"\nTask updated successfully")
+            
     except ValueError:
-        print("\nError: task ID must be a numerical value.")
+        print("\nError: Invalid ID")
     except Exception as e:
         print(f"\nError updating task: {e}")
     
-    input("\npress enter to continue...")
+    input("\nPress Enter to continue...")
 
-
-def delete_task(db):
+def delete_task_menu(db):  # Renamed for consistency
     clear_screen()
     display_title("Delete Task")
 
     results = db.view_all_tasks()
     if not results:
-        print("\nNothing to delete, no tasks found!")
-        input("\npress enter to continue...")
+        print("\nNo tasks to delete!")
+        input("\nPress Enter to continue...")
         return
     
     print(f"{'ID':3} | {'Title':23} | {'Project':15} | {'Priority':15} | {'Status':10} | {'Due Date':15}")
+    print("-"*96)
     for task_data in results:
-        current_data = Task.from_tuple(task_data)
-        current_data.display_compact()
+        task = Task.from_dict(task_data)
+        task.display_compact()
+    print("-"*96)
 
     try:
-        task_id = int(input("\nEnter task delete to update: ").strip())
+        task_id = int(input("\nEnter task ID to delete: ").strip())
 
-        confirmation = input("\nWarning! This will permanently delete task from system.\nAre you sure ('y'or 'n'): ").strip().lower()
+        confirmation = input("\nWarning! This will permanently delete the task.\nAre you sure? (y/n): ").strip().lower()
         
         if confirmation == "y":
             if db.delete_task(task_id):
                 print(f"\nTask {task_id} deleted successfully.")
             else:
-                print("\nID not found.")
+                print("\nTask not found.")
         else:
             print("\nDeletion cancelled.")
         
     except ValueError:
-        print("\nError, task ID must be an integer.")
+        print("\nError: Invalid ID")
     except Exception as e:
         print(f"\nError deleting task: {e}")
 
-    input("\npress enter to continue")
-
+    input("\nPress Enter to continue...")
 
 def view_statistics_menu(db):
     clear_screen()
@@ -307,85 +291,79 @@ def view_statistics_menu(db):
 
     results = db.view_all_tasks()
     if not results:
-        print("\nNo stats yet, tasks not registered.")
-        input("\npress enter to continue...")
+        print("\nNo tasks found to display statistics.")
+        input("\nPress Enter to continue...")
         return
     
-    print(f"\n{len(results)} tasks found.\n")
+    print(f"\nTotal tasks: {len(results)}\n")
 
-    print("1. Get tasks by status")
-    print("2. Get overdue tasks")
+    print("1. Tasks by Status")
+    print("2. Overdue Tasks")
+    print("3. Back to Main Menu")
 
     try:
-        choice = input("Select 1 or 2, (enter to return): ").strip()
-        if not choice:
+        choice = input("Select option (1-3): ").strip()
+        if not choice or choice == "3":
             return
         
         elif choice == "1":
             stats = db.get_statistics()
             if not stats:
-                print("\nNo stats to display")
-                input("\npress enter to continue...")
-                return
-            
-            clear_screen()
-            display_title("Tasks by Status:")
-
-            print(f"{'Status':20} | {'Count'}")
-            print("-"*30)
-            for stats_data in stats:
-                print(f"{stats_data[0]:20} | {stats_data[1]}")
+                print("\nNo statistics available")
+            else:
+                clear_screen()
+                display_title("Tasks by Status")
+                print(f"{'Status':20} | {'Count'}")
+                print("-"*30)
+                for stat in stats:
+                    print(f"{stat['status']:20} | {stat['count']}")
 
         elif choice == "2":
+            overdue = db.get_overdue()
+            if not overdue:
+                print("\nNo overdue tasks. Everything is up to date!")
+            else:
+                clear_screen()
+                display_title("Overdue Tasks")
+                print(f"\n{len(overdue)} overdue task(s):\n")
+                for task_data in overdue:
+                    task = Task.from_dict(task_data)
+                    task.display_compact()
 
-            over_due = db.get_overdue()
-            if not over_due:
-                print("\nUp to date, No overdue tasks.")
-                input("\npress enter to continue...")
-                return
-            
-            clear_screen()
-            display_title("Over-due Tasks")
-            
-            for over_due_task in over_due:
-                task = Task.from_tuple(over_due_task)
-                task.display_compact()
+        else:
+            print("\nInvalid choice")
 
     except Exception as e:
         print(f"\nError displaying statistics: {e}")
 
-    input("\npress enter to continue...")
-
+    input("\nPress Enter to continue...")
 
 def main():
-
     db = Database()
 
     while True:
-
         show_menu()
+        choice = input("Select option (0-6): ").strip()
 
-        action = input("Select option from menu: ").strip()
-        if action == "0":
-            db.close()
-            print("Exiting system...")
+        if choice == "0":
+            print("\nExiting system...")
             sys.exit(0)
 
-        elif action == "1":
+        elif choice == "1":
             add_task_menu(db)
-        elif action == "2":
+        elif choice == "2":
             view_tasks(db)
-        elif action == "3":
+        elif choice == "3":
             search_tasks_menu(db)
-        elif action == "4":
+        elif choice == "4":
             update_task_menu(db)
-        elif action == "5":
-            delete_task(db)
-        elif action == "6":
+        elif choice == "5":
+            delete_task_menu(db)  # Updated function name
+        elif choice == "6":
             view_statistics_menu(db)
         else:
-            print("\nInvalid input.")
-            input("\npress enter to retry...")
+            print("\nInvalid choice. Please try again.")
+            input("\nPress Enter to continue...")
 
-if __name__ =="__main__":
+if __name__ == "__main__":
     main()
